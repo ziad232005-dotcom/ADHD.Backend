@@ -123,6 +123,65 @@ public sealed class ShadowStore
         }
     }
 
+    /// <summary>
+    /// Approves the application and stores the hash of the temporary
+    /// password. Returns false when there is no such application.
+    /// </summary>
+    public bool Approve(int id, string passwordHash)
+    {
+        lock (_lock)
+        {
+            var item = _items.FirstOrDefault(i => i.Id == id);
+            if (item is null) return false;
+
+            item.Status = ShadowStatus.Approved;
+            item.ReviewedAt = DateTime.UtcNow;
+            item.NotifiedAt = DateTime.UtcNow;
+            item.RejectReason = null;
+            item.PasswordHash = passwordHash;
+            item.MustChangePassword = true;
+            Save();
+            return true;
+        }
+    }
+
+    public void MarkNotified(int id)
+    {
+        lock (_lock)
+        {
+            var item = _items.FirstOrDefault(i => i.Id == id);
+            if (item is null) return;
+
+            item.NotifiedAt = DateTime.UtcNow;
+            Save();
+        }
+    }
+
+    /// <summary>The approved teacher with this email, or null.</summary>
+    public ShadowRecord? FindApprovedByEmail(string email)
+    {
+        lock (_lock)
+        {
+            return _items.FirstOrDefault(i =>
+                i.Status == ShadowStatus.Approved &&
+                string.Equals(i.Email, email, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    public bool SetPassword(int id, string passwordHash)
+    {
+        lock (_lock)
+        {
+            var item = _items.FirstOrDefault(i => i.Id == id);
+            if (item is null) return false;
+
+            item.PasswordHash = passwordHash;
+            item.MustChangePassword = false;
+            Save();
+            return true;
+        }
+    }
+
     /// <summary>One stored document of [id], or null.</summary>
     public (string Path, string ContentType, string Name)? Document(int id, int index)
     {

@@ -165,11 +165,15 @@ async function decide(id, action, body) {
     method: 'POST',
     body: JSON.stringify(body || {}),
   });
+  const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    say('Could not save. Try again.');
+    say(result.detail || result.message || 'Could not save. Try again.');
     return;
   }
   await open();
+  if (result.emailSent === false) {
+    say('Saved, but the email to the teacher could not be sent.');
+  }
 }
 
 function showDetail(s) {
@@ -238,7 +242,7 @@ function showDetail(s) {
   const row = el('div', 'buttons');
 
   if (key !== 'approved') {
-    const approve = el('button', 'green', 'Approve and show to parents');
+    const approve = el('button', 'green', 'Approve, email login details and show to parents');
     approve.addEventListener('click', () => decide(s.id, 'approve'));
     row.append(approve);
   }

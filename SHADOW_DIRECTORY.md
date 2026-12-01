@@ -31,8 +31,26 @@ data, are listed in `.gitignore`, and must be backed up with the server.
 | GET | `/api/admin/shadows?status=pending` | admin (header `X-Admin-Password`) |
 | GET | `/api/admin/shadows/{id}/documents/{n}` | admin: one uploaded document |
 | GET | `/api/admin/shadows/{id}/photo` | admin: profile photo |
-| POST | `/api/admin/shadows/{id}/approve` | admin |
-| POST | `/api/admin/shadows/{id}/reject` | admin |
+| POST | `/api/admin/shadows/{id}/approve` | admin: emails the teacher the login and a temporary password |
+| POST | `/api/admin/shadows/{id}/reject` | admin: emails the teacher the reason |
+| POST | `/api/shadows/login` | the teacher: `{ email, password }` |
+| POST | `/api/shadows/change-password` | the teacher: `{ email, currentPassword, newPassword }` |
+
+## Decision email and first login
+
+1. The admin approves or rejects in `/admin`. The email uses the same
+   `EmailSettings` as the verification codes (see `SMS_SETUP.md` / User Secrets).
+2. On approve the server makes a temporary password, **emails it first**, and
+   only then marks the application approved. If the email cannot be sent the
+   application stays pending and the admin sees the error.
+3. Only a hash of the password is stored (`App_Data/shadows.json`); the admin
+   page never receives it.
+4. `login` returns `mustChangePassword: true` until the teacher calls
+   `change-password` (8 to 64 characters, different from the old one).
+5. On reject the reason is emailed. If that email fails the rejection is still
+   saved and the admin sees a warning.
+
+The login only checks the password. A session token is not issued yet.
 
 ## Test results sync
 

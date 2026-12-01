@@ -53,4 +53,21 @@ public sealed class ShadowRecord
     public DateTime CreatedAt { get; set; }
     public DateTime? ReviewedAt { get; set; }
     public string? RejectReason { get; set; }
+
+    /// <summary>When the decision email was sent to the teacher.</summary>
+    public DateTime? NotifiedAt { get; set; }
+
+    /// <summary>Hash of the teacher's password; set when approved.</summary>
+    public string? PasswordHash { get; set; }
+
+    /// <summary>True while the teacher still uses the temporary password.</summary>
+    public bool MustChangePassword { get; set; }
+
+    /// <summary>A copy that is safe to send to the admin page.</summary>
+    public ShadowRecord WithoutSecrets()
+    {
+        var copy = (ShadowRecord)MemberwiseClone();
+        copy.PasswordHash = null;
+        return copy;
+    }
 }
