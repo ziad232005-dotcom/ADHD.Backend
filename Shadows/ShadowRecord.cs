@@ -4,7 +4,10 @@ public enum ShadowStatus
 {
     Pending,
     Approved,
-    Rejected
+    Rejected,
+    // Added at the end so the numbers saved in the JSON file keep their meaning.
+    UnderVerification,
+    InfoRequired
 }
 
 /// <summary>One document the teacher uploaded (a certificate).</summary>
@@ -53,6 +56,9 @@ public sealed class ShadowRecord
     public DateTime CreatedAt { get; set; }
     public DateTime? ReviewedAt { get; set; }
     public string? RejectReason { get; set; }
+
+    /// <summary>What the admin asked the applicant to add (InfoRequired only).</summary>
+    public string? ReviewNote { get; set; }
 
     /// <summary>When the decision email was sent to the teacher.</summary>
     public DateTime? NotifiedAt { get; set; }

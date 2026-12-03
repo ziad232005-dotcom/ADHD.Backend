@@ -33,6 +33,8 @@ data, are listed in `.gitignore`, and must be backed up with the server.
 | GET | `/api/admin/shadows/{id}/photo` | admin: profile photo |
 | POST | `/api/admin/shadows/{id}/approve` | admin: emails the teacher the login and a temporary password |
 | POST | `/api/admin/shadows/{id}/reject` | admin: emails the teacher the reason |
+| POST | `/api/admin/shadows/{id}/under-verification` | admin: marks the application as under verification (no email) |
+| POST | `/api/admin/shadows/{id}/request-info` | admin: body `{ "message": "..." }`, emails the teacher what to add |
 | POST | `/api/shadows/login` | the teacher: `{ email, password }` |
 | POST | `/api/shadows/change-password` | the teacher: `{ email, currentPassword, newPassword }` |
 
@@ -73,3 +75,7 @@ server (`App_Data/sync_tasks.json`); the child's phone reads it when it opens.
 - `POST /api/sync/tasks/put` with `{ key, data }` (an object, up to 64 KB)
 - `POST /api/sync/tasks/get` with `{ key }` returns `{ data, updatedAt }`
   (`data` is null when nothing was sent yet)
+
+## Review states
+
+Status values: `Pending`, `Approved`, `Rejected`, `UnderVerification`, `InfoRequired`. The last two were added at the end of the enum so numbers already saved in the JSON file keep their meaning. They match the admin design (Pending Review, Under Verification, Info Required, Verified, Rejected). The note the admin wrote for `InfoRequired` is stored in `ReviewNote`.

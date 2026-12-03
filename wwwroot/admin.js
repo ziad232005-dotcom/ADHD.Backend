@@ -3,11 +3,13 @@
 // The password stays in this page's memory only. It is never stored.
 let password = '';
 let current = 'pending';
-let data = { pending: [], approved: [], rejected: [] };
+let data = {};
 
 const STATUSES = [
   { key: 'pending', label: 'Waiting for review' },
   { key: 'approved', label: 'Approved (shown to parents)' },
+  { key: 'underVerification', label: 'Under verification' },
+  { key: 'infoRequired', label: 'Information required' },
   { key: 'rejected', label: 'Rejected' },
 ];
 
@@ -35,6 +37,8 @@ function statusKey(s) {
   const value = String(s.status).toLowerCase();
   if (value === 'approved' || value === '1') return 'approved';
   if (value === 'rejected' || value === '2') return 'rejected';
+  if (value === 'underverification' || value === '3') return 'underVerification';
+  if (value === 'inforequired' || value === '4') return 'infoRequired';
   return 'pending';
 }
 
@@ -54,8 +58,8 @@ async function fetchStatus(key) {
 }
 
 async function loadAll() {
-  const [pending, approved, rejected] = await Promise.all(STATUSES.map((s) => fetchStatus(s.key)));
-  data = { pending, approved, rejected };
+  const lists = await Promise.all(STATUSES.map((s) => fetchStatus(s.key)));
+  data = Object.fromEntries(STATUSES.map((s, i) => [s.key, lists[i]]));
 }
 
 async function open() {
@@ -207,6 +211,7 @@ function showDetail(s) {
       ['Previous workplaces', s.previousWorkplaces], ['With children', s.childExperience],
       ['With ADHD', s.adhdExperience], ['Skills', (s.skills || []).join(', ')]]),
     s.rejectReason ? group('Rejection', [['Reason', s.rejectReason]]) : null,
+    s.reviewNote ? group('Information requested', [['Note', s.reviewNote]]) : null,
   ];
   for (const part of parts) if (part) card.append(part);
 
@@ -235,7 +240,7 @@ function showDetail(s) {
 
   // Decision
   const decision = el('div', 'decision');
-  const label = el('label', '', 'Note for the record (used as the reason if you reject)');
+  const label = el('label', '', 'Note (sent as the reason if you reject, or as what to add if you ask for information)');
   const reason = el('textarea');
   reason.rows = 2;
   reason.maxLength = 300;
@@ -245,6 +250,19 @@ function showDetail(s) {
     const approve = el('button', 'green', 'Approve, email login details and show to parents');
     approve.addEventListener('click', () => decide(s.id, 'approve'));
     row.append(approve);
+  }
+  if (key === 'pending') {
+    const review = el('button', 'ghost', 'Start verification');
+    review.addEventListener('click', () => decide(s.id, 'under-verification'));
+    row.append(review);
+  }
+  if (key === 'pending' || key === 'underVerification') {
+    const more = el('button', 'ghost', 'Ask for more information');
+    more.addEventListener('click', () => {
+      if (!reason.value.trim()) { say('Write what the teacher should add.'); return; }
+      decide(s.id, 'request-info', { message: reason.value.trim() });
+    });
+    row.append(more);
   }
   if (key !== 'rejected') {
     const reject = el('button', 'red', 'Reject');
@@ -270,7 +288,7 @@ $('search').addEventListener('input', renderList);
 $('refresh').addEventListener('click', open);
 $('logout').addEventListener('click', () => {
   password = '';
-  data = { pending: [], approved: [], rejected: [] };
+  data = {};
   $('password').value = '';
   $('board').hidden = true;
   $('logout').hidden = true;

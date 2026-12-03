@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace ADHD.Backend.Shadows;
 
 public sealed record RejectRequest(string? Reason);
+public sealed record InfoRequest(string? Message);
 
 public sealed record ShadowLoginRequest(string? Email, string? Password);
 
@@ -43,6 +44,8 @@ public static class ShadowEndpoints
         admin.MapGet("{id:int}/photo", AdminPhoto);
         admin.MapPost("{id:int}/approve", AdminApprove);
         admin.MapPost("{id:int}/reject", AdminReject);
+        admin.MapPost("{id:int}/under-verification", AdminUnderVerification);
+        admin.MapPost("{id:int}/request-info", AdminRequestInfo);
     }
 
     private static IResult Apply(
@@ -234,6 +237,53 @@ public static class ShadowEndpoints
         return Results.Ok(new { message = "Rejected.", emailSent = sent });
     }
 
+    private static IResult AdminUnderVerification(
+        int id,
+        HttpContext context,
+        IConfiguration configuration,
+        ShadowStore store)
+    {
+        if (CheckAdmin(context, configuration) is { } denied) return denied;
+
+        return store.Review(id, ShadowStatus.UnderVerification, null)
+            ? Results.Ok(new { message = "Moved to under verification." })
+            : Results.NotFound(new { message = "No such application." });
+    }
+
+    private static async Task<IResult> AdminRequestInfo(
+        int id,
+        InfoRequest request,
+        HttpContext context,
+        IConfiguration configuration,
+        ShadowStore store,
+        CancellationToken cancellationToken)
+    {
+        if (CheckAdmin(context, configuration) is { } denied) return denied;
+
+        var message = request.Message?.Trim();
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return Results.BadRequest(new { message = "Write what the teacher should add." });
+        }
+        if (message.Length > 300) message = message[..300];
+
+        var record = store.Find(id);
+        if (record is null || !store.Review(id, ShadowStatus.InfoRequired, message))
+        {
+            return Results.NotFound(new { message = "No such application." });
+        }
+
+        var sent = await MailSender.SendAsync(
+            configuration,
+            record.Email,
+            "More information needed for your MAZID application",
+            InfoRequiredBody(record.Name, message),
+            cancellationToken);
+        if (sent) store.MarkNotified(id);
+
+        return Results.Ok(new { message = "Information requested.", emailSent = sent });
+    }
+
     private static IResult Login(ShadowLoginRequest request, ShadowStore store)
     {
         var teacher = Authenticate(request.Email, request.Password, store);
@@ -310,6 +360,14 @@ public static class ShadowEndpoints
         $"Email: {email}\n" +
         $"Temporary password: {password}\n\n" +
         "Please sign in and change this password right away.\n\n" +
+        "MAZID Team";
+
+    private static string InfoRequiredBody(string name, string message) =>
+        $"Hello {name},\n\n" +
+        "Thank you for applying to join MAZID as a Shadow Teacher. " +
+        "We need a little more information before we can finish checking your application.\n\n" +
+        $"Please add: {message}\n\n" +
+        "You can update your application with the details above.\n\n" +
         "MAZID Team";
 
     private static string RejectedBody(string name, string? reason) =>

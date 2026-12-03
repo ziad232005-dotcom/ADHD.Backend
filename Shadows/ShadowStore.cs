@@ -118,6 +118,7 @@ public sealed class ShadowStore
             item.Status = status;
             item.ReviewedAt = DateTime.UtcNow;
             item.RejectReason = status == ShadowStatus.Rejected ? reason : null;
+            item.ReviewNote = status == ShadowStatus.InfoRequired ? reason : null;
             Save();
             return true;
         }
@@ -138,6 +139,7 @@ public sealed class ShadowStore
             item.ReviewedAt = DateTime.UtcNow;
             item.NotifiedAt = DateTime.UtcNow;
             item.RejectReason = null;
+            item.ReviewNote = null;
             item.PasswordHash = passwordHash;
             item.MustChangePassword = true;
             Save();
